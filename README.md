@@ -1,3 +1,54 @@
+# MultiMarket — Real-Time NoSQL Data Warehouse
+
+## About
+
+A real-time omnichannel order pipeline with Redpanda, MongoDB, MySQL KPI serving, and BI dashboards.
+
+## Overview
+
+Retail orders arrive in channel-specific schemas. This demo standardizes those events before operational monitoring and aggregate reporting.
+
+## Architecture
+
+```text
+Channel simulators → Redpanda → validation/standardization → MongoDB
+                                                               ├→ Streamlit dashboard
+                                                               └→ 5-second KPI aggregation → MySQL → Power BI
+```
+
+Invalid events are routed to the `orders.dlq` topic. The producer also supports file-based input and archives processed files.
+
+## Results
+
+- Idempotent MongoDB writes use the order ID as a unique key.
+- Invalid payloads are separated from the main order stream.
+- MySQL exposes per-channel and total KPIs for BI; Streamlit reads live order data from MongoDB.
+
+This is a development demo using synthetic data, not a measured production-latency benchmark.
+
+## Quick start
+
+Prerequisites: Python 3.10+, Docker Compose, and a MongoDB Atlas connection string.
+
+1. Clone the repository and install dependencies: `pip install -r requirements.txt`.
+2. Copy `.env.example` to `.env` and set `MONGO_URI`.
+3. Start Redpanda, its console, and MySQL with `docker compose up -d`.
+4. In separate terminals, start `python consumer/consumer.py`, `python aggregator.py`, `python producer/producer.py`, then one or more channel simulators such as `python site_web.py`.
+5. Optionally start the dashboard with `streamlit run main.py`.
+
+The Redpanda Console is available at `http://localhost:8080`; the Streamlit dashboard is at `http://localhost:8501`.
+
+## Limitations
+
+The project uses synthetic order data, a single-node development broker, and periodic full-collection aggregation. Secrets and database credentials must be configured for local development; the sample MySQL credentials are development-only.
+
+## Tech stack
+
+Python · Redpanda/Kafka · MongoDB Atlas · MySQL 8 · Docker Compose · Streamlit · Plotly · Power BI
+
+<details>
+<summary>Original detailed guide</summary>
+
 # MultiMarket — Real-Time Multi-Channel NoSQL Data Warehouse & BI Pipeline
 
 An end-to-end streaming data pipeline and hybrid **NoSQL + SQL** analytics architecture that ingests heterogeneous retail orders from three sales channels (**Website**, **Mobile App**, and **Physical Stores**), validates and standardizes them in real time via **Redpanda (Kafka)**, stores them in **MongoDB Atlas**, serves aggregated KPIs in **MySQL 8.0** for **Power BI DirectQuery**, and provides a live operational dashboard in **Streamlit**.
@@ -286,3 +337,5 @@ docker compose down
 - **Full-Scan Aggregation**: `aggregator.py` re-computes aggregations across the full `commandes` collection every 5s and executes `DELETE FROM top_produits` + re-insert; at large scale, this should be replaced with incremental streaming aggregations (e.g., **MongoDB Change Streams**, **Kafka Streams**, or **Apache Flink**).
 - **Development-Grade Infrastructure**: Redpanda runs in single-node `--mode dev-container` and `docker-compose.yml` uses static development credentials (`root`, `bi`) without TLS or SASL authentication.
 - **No Automated Test Suite**: Validation and aggregation logic currently lack unit/integration tests (`pytest`).
+
+</details>
